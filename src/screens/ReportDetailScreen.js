@@ -12,7 +12,7 @@ import { BackArrowIcon, CalendarIcon, ChevronDownIcon, DownloadIcon, LinkIcon, S
 import { INSIGHTS, PERIODS, TOP_AGENTS, getBreakdown, getSeries } from '../data/reports';
 import { personById } from '../data/teams';
 import { BRAND, BRAND_SOFT } from '../theme/brand';
-import { ProgressiveBlurContainer, useSettledBlur } from '../components/ProgressiveBlur';
+import { FadeInOnMount, ProgressiveBlurContainer, useDeferredReady, useSettledBlur } from '../components/ProgressiveBlur';
 
 const { width: W } = Dimensions.get('window');
 const CHART_W = W - 64;
@@ -175,6 +175,8 @@ const ExportButton = ({ onDone }) => {
 export default function ReportDetailScreen({ report, progress, onClose: onCloseProp }) {
   // Blur only once the push animation has settled, and off again before closing.
   const [blurOn, wrapClose] = useSettledBlur();
+  // Chart, breakdown and agents are built after the push animation (light shell first).
+  const ready = useDeferredReady();
   const onClose = React.useMemo(() => wrapClose(onCloseProp), [wrapClose, onCloseProp]);
   const insets = useSafeAreaInsets();
   const { showToast } = useTicketDetail();
@@ -235,6 +237,8 @@ export default function ReportDetailScreen({ report, progress, onClose: onCloseP
           {compare && report.change && <Text style={styles.vsText}>vs previous {period.toLowerCase().replace('last ', '')}</Text>}
         </Stagger>
 
+        {ready ? (
+        <FadeInOnMount>
         <Stagger progress={progress} index={1} style={styles.card}>
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>Trend</Text>
@@ -289,6 +293,10 @@ export default function ReportDetailScreen({ report, progress, onClose: onCloseP
             );
           })}
         </Stagger>
+        </FadeInOnMount>
+        ) : (
+          <View style={styles.shellCard} />
+        )}
       </Animated.ScrollView>
       </ProgressiveBlurContainer>
 
@@ -349,6 +357,7 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   badgeText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
   vsText: { fontSize: 12, color: 'rgba(0,0,0,0.45)', marginTop: 2 },
+  shellCard: { height: 300, borderRadius: 20, backgroundColor: '#F6F6F6', marginTop: 18 },
   card: { borderWidth: 1, borderColor: '#EBEBEB', borderRadius: 20, padding: 16, marginTop: 18 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 },
   cardTitle: { fontSize: 16, fontWeight: '700', color: '#000000' },

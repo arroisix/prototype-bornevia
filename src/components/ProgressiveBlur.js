@@ -147,3 +147,35 @@ export function EdgeTint({ position = 'top', opacity = 0.85, style }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
 });
+
+/**
+ * Two-phase screen mount: returns false for the first render and true once running
+ * animations/interactions are done. Screens render a light shell first (so the push
+ * animation starts immediately on tap) and build their heavy content afterwards.
+ */
+export function useDeferredReady() {
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => {
+    const task = RN.InteractionManager.runAfterInteractions(() => setReady(true));
+    return () => task.cancel();
+  }, []);
+  return ready;
+}
+
+/** Fades + lifts its children in once (native driver) — for content mounted after a transition. */
+export function FadeInOnMount({ children, style, duration = 220 }) {
+  const anim = React.useRef(new RN.Animated.Value(0)).current;
+  React.useEffect(() => {
+    RN.Animated.timing(anim, { toValue: 1, duration, useNativeDriver: true }).start();
+  }, [anim, duration]);
+  return (
+    <RN.Animated.View
+      style={[
+        style,
+        { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
+      ]}
+    >
+      {children}
+    </RN.Animated.View>
+  );
+}

@@ -24,7 +24,7 @@ import TemplatesSheet from '../components/chat/TemplatesSheet';
 import useKeyboardInset from '../components/chat/useKeyboardInset';
 import { usePredictiveBack } from '../components/predictiveBack';
 import BlurHeader from '../components/BlurHeader';
-import { ProgressiveBlurContainer, useSettledBlur } from '../components/ProgressiveBlur';
+import { FadeInOnMount, ProgressiveBlurContainer, useDeferredReady, useSettledBlur } from '../components/ProgressiveBlur';
 
 const MAX_UPLOAD_MB = 10;
 const sizeInMB = (size) => (size.includes('MB') ? parseFloat(size) : parseFloat(size) / 1024);
@@ -223,6 +223,8 @@ const InfoRow = ({ label, value, last }) => (
 export default function TicketDetailScreen({ ticket, progress, onClose: onCloseProp }) {
   // Blur only once the push animation has settled, and off again before closing.
   const [blurOn, wrapClose] = useSettledBlur();
+  // Render a light shell first so the push animation starts on the very next frame.
+  const ready = useDeferredReady();
   const onClose = useMemo(() => wrapClose(onCloseProp), [wrapClose, onCloseProp]);
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, 24);
@@ -431,7 +433,7 @@ export default function TicketDetailScreen({ ticket, progress, onClose: onCloseP
           <ScrollView
             ref={scrollRef}
             style={styles.flex}
-            contentContainerStyle={[styles.scrollContent, { paddingTop: headerH + 8, paddingBottom: composerH + 12 }]}
+            contentContainerStyle={[styles.scrollContent, { paddingTop: headerH + 8, paddingBottom: composerH + 12 }, !ready && styles.scrollShell]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
@@ -440,20 +442,30 @@ export default function TicketDetailScreen({ ticket, progress, onClose: onCloseP
               <Text style={styles.dateSeparator}>Today</Text>
             </FadeInUp>
 
-            {messages.map((m, i) => {
-              const prev = messages[i - 1];
-              const grouped = prev && prev.from === m.from && !prev.aiAssisted && !prev.templateTitle;
-              const bubble = <MessageBubble message={m} theme={theme} grouped={grouped} />;
-              return m.isNew ? (
-                <PopIn key={m.id}>{bubble}</PopIn>
-              ) : (
-                i >= messages.length - 6 ? (
-                  <FadeInUp key={m.id} progress={progress} index={2 + i - Math.max(0, messages.length - 6)}>{bubble}</FadeInUp>
-                ) : (
-                  <View key={m.id}>{bubble}</View>
-                )
-              );
-            })}
+            {/* Phase 1 (during the push animation): cheap placeholder bubbles.
+                Phase 2 (after it settles): the real conversation fades in. */}
+            {!ready ? (
+              <View style={styles.skeletonWrap}>
+                {[0.62, 0.74, 0.5, 0.68].map((w, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.skeletonBubble,
+                      { width: `${w * 100}%`, alignSelf: i % 2 ? 'flex-end' : 'flex-start', backgroundColor: i % 2 ? theme.solid : theme.soft, opacity: i % 2 ? 0.18 : 0.7 },
+                    ]}
+                  />
+                ))}
+              </View>
+            ) : (
+              <FadeInOnMount>
+                {messages.map((m, i) => {
+                  const prev = messages[i - 1];
+                  const grouped = prev && prev.from === m.from && !prev.aiAssisted && !prev.templateTitle;
+                  const bubble = <MessageBubble message={m} theme={theme} grouped={grouped} />;
+                  return m.isNew ? <PopIn key={m.id}>{bubble}</PopIn> : <View key={m.id}>{bubble}</View>;
+                })}
+              </FadeInOnMount>
+            )}
 
             {!isOpen && (
               <PopIn>
@@ -713,6 +725,9 @@ const styles = StyleSheet.create({
   },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusText: { fontSize: 12, fontWeight: '700' },
+  scrollShell: { flexGrow: 1, justifyContent: 'flex-end' },
+  skeletonWrap: { gap: 12 },
+  skeletonBubble: { height: 64, borderRadius: 18 },
   scrollContent: { padding: 16, paddingBottom: 20 },
   dateSeparator: {
     alignSelf: 'center',

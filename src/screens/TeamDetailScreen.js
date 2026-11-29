@@ -33,7 +33,7 @@ import {
 } from '../components/MenuIcons';
 import { TEAM_ACTIVITY, personById } from '../data/teams';
 import { BRAND } from '../theme/brand';
-import { ProgressiveBlurContainer, useSettledBlur } from '../components/ProgressiveBlur';
+import { FadeInOnMount, ProgressiveBlurContainer, useDeferredReady, useSettledBlur } from '../components/ProgressiveBlur';
 
 const TABS = ['Members', 'Queue', 'Activity'];
 const CAPACITY = 10;
@@ -79,6 +79,8 @@ const ACTIVITY_ICONS = { resolved: CheckAllIcon, reply: UsersIcon, assign: Clock
 export default function TeamDetailScreen({ teamId, openAddMember, progress, onClose: onCloseProp }) {
   // Blur only once the push animation has settled, and off again before closing.
   const [blurOn, wrapClose] = useSettledBlur();
+  // Heavy member list / tabs are built after the push animation (light shell first).
+  const ready = useDeferredReady();
   const onClose = React.useMemo(() => wrapClose(onCloseProp), [wrapClose, onCloseProp]);
   const insets = useSafeAreaInsets();
   const { teams, setTeams, tickets, openTicket, showToast } = useTicketDetail();
@@ -231,6 +233,8 @@ export default function TeamDetailScreen({ teamId, openAddMember, progress, onCl
           </View>
         </Stagger>
 
+        {ready ? (
+        <FadeInOnMount>
         <Stagger progress={progress} index={3} style={styles.tabBody}>
           {tab === 0 && (
             <PopIn key="members">
@@ -313,6 +317,10 @@ export default function TeamDetailScreen({ teamId, openAddMember, progress, onCl
             </PopIn>
           )}
         </Stagger>
+        </FadeInOnMount>
+        ) : (
+          <View style={styles.shell} />
+        )}
       </Animated.ScrollView>
       </ProgressiveBlurContainer>
 
@@ -419,6 +427,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, paddingVertical: 9, alignItems: 'center' },
   tabText: { fontSize: 13, fontWeight: '600', color: 'rgba(41,41,41,0.55)' },
   tabTextActive: { color: '#292929' },
+  shell: { height: 420 },
   tabBody: { paddingHorizontal: 16, paddingTop: 14 },
   search: {
     height: 44,
