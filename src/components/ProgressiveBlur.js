@@ -24,7 +24,7 @@ const NativeProgressiveBlur =
 // Progressive strength (toned down 5% from 14dp for readability).
 export const PROGRESSIVE_RADIUS = 13.3;
 // Uniform "frosted" blur used under the bottom navigation and the ticket header.
-export const FROSTED_RADIUS = 16;
+export const FROSTED_RADIUS = 24;
 
 /**
  * topFlat / bottomFlat: that edge gets a uniform frosted blur over its whole height

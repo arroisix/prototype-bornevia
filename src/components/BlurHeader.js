@@ -42,7 +42,8 @@ const styles = StyleSheet.create({
   top: { top: 0 },
   bottom: { bottom: 0 },
   tint: { position: 'absolute', left: 0, right: 0 },
-  frosted: { backgroundColor: 'rgba(255,255,255,0.72)' },
+  // Mostly opaque so icons/labels stay readable over busy content; the blur behind just softens it.
+  frosted: { backgroundColor: 'rgba(255,255,255,0.9)' },
   dividerBottom: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.10)' },
   dividerTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.10)' },
 });
