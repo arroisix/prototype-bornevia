@@ -72,17 +72,18 @@ const StatCard = ({ stat, isFullWidth = false, onPress, compare }) => {
 
 // Animated bar with gradient - only animates when isVisible is true
 const AnimatedBar = ({ value, maxValue, chartHeight, delay, barWidth, isVisible }) => {
-  const animatedHeight = useRef(new Animated.Value(0)).current;
+  // Grows with scaleY from the bottom edge (native driver) instead of animating height.
+  const grow = useRef(new Animated.Value(0)).current;
   const hasAnimated = useRef(false);
   const targetHeight = (value / maxValue) * chartHeight;
 
   useEffect(() => {
     if (isVisible && !hasAnimated.current) {
       hasAnimated.current = true;
-      Animated.spring(animatedHeight, {
-        toValue: targetHeight,
+      Animated.spring(grow, {
+        toValue: 1,
         delay: delay,
-        useNativeDriver: false,
+        useNativeDriver: true,
         tension: 50,
         friction: 8,
       }).start();
@@ -93,9 +94,11 @@ const AnimatedBar = ({ value, maxValue, chartHeight, delay, barWidth, isVisible 
     <Animated.View
       style={{
         width: barWidth,
-        height: animatedHeight,
+        height: Math.max(targetHeight, 1),
         borderRadius: 4,
         overflow: 'hidden',
+        transformOrigin: 'bottom',
+        transform: [{ scaleY: grow }],
       }}
     >
       <Svg width={barWidth} height={chartHeight} style={{ position: 'absolute', bottom: 0 }}>
@@ -207,6 +210,7 @@ export default function StatsScreen() {
   const largeTitle = useLargeTitle(scrollY);
   // Measure the expanded header once; it shrinks while scrolling and the content inset must not jump.
   const headerMeasured = useRef(false);
+  const [titleW, setTitleW] = useState(0);
   const chartYPosition = useRef(0);
 
   // Animated values
@@ -242,7 +246,7 @@ export default function StatsScreen() {
       {/* Header — frosted blur, content scrolls underneath edge to edge */}
       <BlurHeader scrollY={scrollY} style={{ zIndex: 5 }}>
       <Animated.View
-        style={[styles.header, { paddingTop: largeTitle.padTop(STATUS_BAR_HEIGHT) }]}
+        style={styles.header}
         onLayout={(e) => {
           if (headerMeasured.current) return;
           headerMeasured.current = true;
@@ -250,22 +254,31 @@ export default function StatsScreen() {
         }}
       >
         <View style={styles.headerLeft}>
-          <View style={styles.titleRow}>
-            <Animated.Text style={[styles.headerTitle, largeTitle.titleStyle]}>Stats</Animated.Text>
-            {/* Collapsed period selector */}
-            <Animated.View style={[styles.collapsedPeriod, { opacity: collapsedPeriodOpacity }]}>
+          <Animated.View style={[styles.titleRow, largeTitle.rowStyle]}>
+            <Animated.Text style={[styles.headerTitle, largeTitle.titleStyle]} onLayout={(e) => setTitleW(e.nativeEvent.layout.width)}>
+              Stats
+            </Animated.Text>
+            {/* Collapsed period selector — follows the shrinking title's right edge */}
+            <Animated.View
+              style={[
+                styles.collapsedPeriod,
+                {
+                  opacity: collapsedPeriodOpacity,
+                  transform: [{ translateX: scrollY.interpolate({ inputRange: [0, 56], outputRange: [0, -titleW * (1 - 22 / 36)], extrapolate: 'clamp' }) }],
+                },
+              ]}
+            >
               <ActionMenu items={periodItems} style={styles.periodSelectorSmall} accessibilityLabel="Change period">
                 <Text style={styles.periodTextSmall}>{selectedPeriod}</Text>
                 <CaretDownIcon color="#419AFF" size={12} />
               </ActionMenu>
             </Animated.View>
-          </View>
+          </Animated.View>
           {/* Full period selector */}
           <Animated.View
             style={{
               opacity: periodSelectorOpacity,
-              overflow: 'hidden',
-              height: scrollY.interpolate({ inputRange: [0, HEADER_SCROLL_DISTANCE], outputRange: [32, 0], extrapolate: 'clamp' }),
+              transform: [{ translateY: scrollY.interpolate({ inputRange: [0, HEADER_SCROLL_DISTANCE], outputRange: [0, -14], extrapolate: 'clamp' }) }],
             }}
           >
             <ActionMenu items={periodItems} style={styles.periodSelector} accessibilityLabel="Change period">
@@ -287,7 +300,7 @@ export default function StatsScreen() {
         contentContainerStyle={[styles.scrollContent, { paddingTop: headerH + 4, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24 }]}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false, listener: handleScroll }
+          { useNativeDriver: true, listener: handleScroll }
         )}
         scrollEventThrottle={16}
       >

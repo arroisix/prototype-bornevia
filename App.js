@@ -29,6 +29,9 @@ export default function App() {
     setIsTransitioning(true);
     setShowMainApp(true);
 
+    // Let the main app mount first, then run the (native-driven) transition, so the
+    // mount work doesn't steal the first frames of the animation.
+    requestAnimationFrame(() => requestAnimationFrame(() =>
     // Premium transition: carousel scales down + fades, main app slides up with spring
     Animated.parallel([
       // Carousel exit animation
@@ -60,7 +63,7 @@ export default function App() {
     ]).start(() => {
       setIsLoggedIn(true);
       setIsTransitioning(false);
-    });
+    })));
   };
 
   const handleSignUp = () => {
@@ -98,14 +101,9 @@ export default function App() {
     }, 100);
   };
 
-  // After transition complete, show only MainApp
-  if (isLoggedIn && !isTransitioning) {
-    return (
-      <SafeAreaProvider>
-        <MainApp onLogout={handleLogout} />
-      </SafeAreaProvider>
-    );
-  }
+  // MainApp stays in the same place in the tree before/after the login transition, so it
+  // is never re-mounted when the animation ends (that remount caused a visible hitch).
+  const onlyMainApp = isLoggedIn && !isTransitioning;
 
   const isRedBackground = currentSlide === 1;
 
@@ -134,8 +132,10 @@ export default function App() {
           translucent={true}
         />
 
-        {/* Carousel with exit animation */}
+        {/* Carousel with exit animation (unmounted once the main app has taken over) */}
+        {!onlyMainApp && (
         <Animated.View
+          renderToHardwareTextureAndroid={isTransitioning}
           style={[
             styles.screenContainer,
             {
@@ -154,12 +154,14 @@ export default function App() {
             isEntering={!carouselReady}
           />
         </Animated.View>
+        )}
 
         {/* MainApp with entrance animation - rendered on top during transition */}
         {showMainApp && (
           <Animated.View
             style={[
               styles.mainAppContainer,
+              onlyMainApp && styles.mainAppSettled,
               {
                 opacity: mainAppOpacity,
                 transform: [
@@ -174,7 +176,7 @@ export default function App() {
         )}
 
         {/* Splash overlay - fades out to reveal carousel */}
-        {!splashFinished && (
+        {!splashFinished && !onlyMainApp && (
           <Animated.View style={[styles.splashContainer, { opacity: splashOpacity }]}>
             <LottieView
               source={require('./assets/animations/opening.json')}
@@ -200,6 +202,7 @@ const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
   },
+  mainAppSettled: { zIndex: 0 },
   mainAppContainer: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 5,

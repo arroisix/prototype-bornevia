@@ -59,13 +59,16 @@ const Stagger = ({ progress, index, children, style }) => {
 const LoadBar = ({ load, color }) => {
   const anim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(anim, { toValue: Math.min(load / CAPACITY, 1), duration: 700, delay: 250, useNativeDriver: false }).start();
+    Animated.timing(anim, { toValue: 1, duration: 700, delay: 250, useNativeDriver: true }).start();
   }, [load, anim]);
   const barColor = load >= 8 ? '#D93025' : load >= 5 ? '#F5B041' : color;
   return (
     <View style={styles.loadTrack}>
       <Animated.View
-        style={[styles.loadFill, { backgroundColor: barColor, width: anim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]}
+        style={[
+          styles.loadFill,
+          { backgroundColor: barColor, width: `${Math.min(load / CAPACITY, 1) * 100}%`, transformOrigin: 'left', transform: [{ scaleX: anim }] },
+        ]}
       />
     </View>
   );

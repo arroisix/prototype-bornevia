@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, Dimensions, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Dimensions, Easing, InteractionManager, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import TicketsScreen from './TicketsScreen';
@@ -81,6 +81,21 @@ function SwipeTabs({ onLogout }) {
   const indexRef = useRef(0);
   const position = useMemo(() => Animated.divide(scrollX, width), [scrollX, width]);
 
+  // Only the first tab mounts with the app; the others mount one per frame once the
+  // login/entry animation has finished, so that animation isn't starved.
+  const [mounted, setMounted] = useState([true, false, false, false]);
+  const mountTab = useCallback((i) => setMounted((m) => (m[i] ? m : m.map((v, j) => v || j === i))), []);
+  useEffect(() => {
+    let cancelled = false;
+    const task = InteractionManager.runAfterInteractions(() => {
+      [1, 2, 3].forEach((i, n) => setTimeout(() => !cancelled && mountTab(i), 350 + n * 120));
+    });
+    return () => {
+      cancelled = true;
+      task.cancel();
+    };
+  }, [mountTab]);
+
   const onScroll = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
@@ -91,14 +106,20 @@ function SwipeTabs({ onLogout }) {
             indexRef.current = i;
             setIndex(i);
           }
+          // Make sure the neighbour being swiped towards exists.
+          const next = Math.ceil(e.nativeEvent.contentOffset.x / width);
+          if (next < TABS.length) mountTab(next);
         },
       }),
     [scrollX, width],
   );
 
   const goTo = useCallback(
-    (i) => scrollRef.current?.scrollTo({ x: i * width, animated: true }),
-    [width],
+    (i) => {
+      mountTab(i);
+      scrollRef.current?.scrollTo({ x: i * width, animated: true });
+    },
+    [width, mountTab],
   );
 
   const pages = [
@@ -122,9 +143,9 @@ function SwipeTabs({ onLogout }) {
         scrollEventThrottle={16}
         style={styles.flex}
       >
-        {pages.map((page) => (
-          <View key={page.key} style={{ width, flex: 1 }}>
-            {page}
+        {pages.map((page, i) => (
+          <View key={page.key} style={{ width, flex: 1, backgroundColor: '#FFFFFF' }}>
+            {mounted[i] ? page : null}
           </View>
         ))}
       </Animated.ScrollView>
@@ -144,7 +165,10 @@ function usePushOverlay() {
       closing.current = false;
       progress.setValue(0);
       setItem(next);
-      Animated.timing(progress, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      // Start after the screen has mounted so its mount work doesn't eat the first frames.
+      requestAnimationFrame(() =>
+        Animated.timing(progress, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(),
+      );
     },
     [progress],
   );
@@ -207,7 +231,9 @@ export default function MainApp({ onLogout }) {
   const openNewTicket = useCallback(() => {
     newProgress.setValue(0);
     setNewTicketOpen(true);
-    Animated.spring(newProgress, { toValue: 1, tension: 60, friction: 12, useNativeDriver: true }).start();
+    requestAnimationFrame(() =>
+      Animated.spring(newProgress, { toValue: 1, tension: 60, friction: 12, useNativeDriver: true }).start(),
+    );
   }, [newProgress]);
 
   const closeNewTicket = useCallback(
@@ -262,7 +288,12 @@ export default function MainApp({ onLogout }) {
   return (
     <TicketDetailContext.Provider value={contextValue}>
       <View style={styles.root}>
-        <Animated.View style={[styles.flex, { transform: [{ translateX: baseTranslateX }, { scale: baseScale }] }]}>
+        {/* While a pushed screen covers the tabs they are static: cache them as a GPU texture so
+            the push/back (and predictive back) animations only move a bitmap. */}
+        <Animated.View
+          renderToHardwareTextureAndroid={!!(ticketOverlay.item || teamOverlay.item || reportOverlay.item || newTicketOpen)}
+          style={[styles.flex, { transform: [{ translateX: baseTranslateX }, { scale: baseScale }] }]}
+        >
           <SwipeTabs onLogout={onLogout} />
         </Animated.View>
 

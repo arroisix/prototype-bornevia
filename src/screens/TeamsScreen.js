@@ -114,14 +114,14 @@ export default function TeamsScreen() {
         )}
         contentContainerStyle={[styles.listContent, { paddingTop: headerH + 8, paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
       />
       </ProgressiveBlurContainer>
 
       {/* Blurred header: content scrolls underneath, edge to edge */}
       <BlurHeader scrollY={scrollY}>
-        <Animated.View style={[styles.header, { paddingTop: largeTitle.padTop(Math.max(insets.top, 24)) }]}>
+        <Animated.View style={[styles.header, { paddingTop: Math.max(insets.top, 24) + 17 }, largeTitle.rowStyle]}>
           <Animated.Text style={[styles.headerTitle, largeTitle.titleStyle]}>Teams</Animated.Text>
           <TouchableOpacity style={styles.addButton} onPress={() => presentSheet(<CreateTeamSheet onCreate={createTeam} />)} accessibilityLabel="Create team" hitSlop={10}>
             <PlusIcon />

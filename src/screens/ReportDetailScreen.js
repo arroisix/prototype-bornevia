@@ -55,7 +55,7 @@ const LineChart = ({ series, unit }) => {
   useEffect(() => {
     reveal.setValue(0);
     setSelected(null);
-    Animated.timing(reveal, { toValue: 1, duration: 900, delay: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.timing(reveal, { toValue: 1, duration: 900, delay: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [series, reveal]);
 
   const sel = selected != null ? pts[selected] : null;
@@ -63,7 +63,7 @@ const LineChart = ({ series, unit }) => {
   return (
     <View>
       <View style={{ width: CHART_W, height: CHART_H + 8 }}>
-        <Animated.View style={{ width: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, CHART_W + 8] }), height: CHART_H + 8, overflow: 'hidden' }}>
+        <View style={{ width: CHART_W + 8, height: CHART_H + 8, overflow: 'hidden' }}>
           <Svg width={CHART_W + 8} height={CHART_H + 8}>
             <Defs>
               <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
@@ -81,7 +81,12 @@ const LineChart = ({ series, unit }) => {
               <Circle key={i} cx={Math.max(x, 4)} cy={y} r={selected === i ? 6 : 3.5} fill="#FFFFFF" stroke={BRAND} strokeWidth={selected === i ? 3 : 2} />
             ))}
           </Svg>
-        </Animated.View>
+          {/* Left→right reveal: a card-coloured cover slides away (native driver). */}
+          <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, styles.revealCover, { transform: [{ translateX: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, CHART_W + 8] }) }] }]}
+          />
+        </View>
         {/* Tap targets */}
         <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
           {series.map((s, i) => (
@@ -114,7 +119,7 @@ const LineChart = ({ series, unit }) => {
 const BreakdownBar = ({ row, index }) => {
   const anim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(anim, { toValue: row.share, duration: 700, delay: 300 + index * 70, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.timing(anim, { toValue: 1, duration: 700, delay: 300 + index * 70, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [row.share, index, anim]);
   const color = getChannelTheme(row.channel).solid;
   return (
@@ -129,7 +134,10 @@ const BreakdownBar = ({ row, index }) => {
         </View>
         <View style={styles.breakTrack}>
           <Animated.View
-            style={[styles.breakFill, { backgroundColor: color, width: anim.interpolate({ inputRange: [0, 0.4], outputRange: ['0%', '100%'], extrapolate: 'clamp' }) }]}
+            style={[
+              styles.breakFill,
+              { backgroundColor: color, width: `${Math.min(row.share / 0.4, 1) * 100}%`, transformOrigin: 'left', transform: [{ scaleX: anim }] },
+            ]}
           />
         </View>
       </View>
@@ -145,7 +153,7 @@ const ExportButton = ({ onDone }) => {
     if (state !== 'idle') return;
     setState('exporting');
     fill.setValue(0);
-    Animated.timing(fill, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start(() => {
+    Animated.timing(fill, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => {
       setState('done');
       onDone();
       setTimeout(() => setState('idle'), 2200);
@@ -154,7 +162,7 @@ const ExportButton = ({ onDone }) => {
   return (
     <Pressable onPress={start} style={({ pressed }) => [styles.exportBtn, state === 'done' && { backgroundColor: '#1E9E5A' }, pressed && styles.pressed]}>
       {state === 'exporting' && (
-        <Animated.View style={[styles.exportFill, { width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        <Animated.View style={[styles.exportFill, { transformOrigin: 'left', transform: [{ scaleX: fill }] }]} />
       )}
       <DownloadIcon size={18} color="#FFFFFF" />
       <Text style={styles.exportText}>
@@ -344,6 +352,7 @@ const styles = StyleSheet.create({
   cardHint: { fontSize: 11, color: 'rgba(0,0,0,0.4)' },
   xLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, width: CHART_W },
   xLabel: { fontSize: 11, color: 'rgba(0,0,0,0.4)', fontWeight: '600', minWidth: 18, textAlign: 'center' },
+  revealCover: { backgroundColor: '#FFFFFF' },
   tooltip: {
     position: 'absolute',
     width: 100,
@@ -387,7 +396,7 @@ const styles = StyleSheet.create({
     gap: 8,
     overflow: 'hidden',
   },
-  exportFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.18)' },
+  exportFill: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '100%', backgroundColor: 'rgba(0,0,0,0.18)' },
   exportText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 });

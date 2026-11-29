@@ -172,10 +172,10 @@ export default function TicketsScreen() {
     { key: 'export', label: 'Export as CSV', icon: DownloadIcon, onPress: () => showToast({ text: `Exported ${filteredTickets.length} tickets to Downloads`, actionLabel: 'Open', onAction: () => {} }) },
   ];
 
-  // Search bar collapses (height shrinks) when scrolling
-  const searchBarHeight = scrollY.interpolate({
+  // Search bar slides up and fades as content scrolls (transform only → native driver)
+  const searchBarShift = scrollY.interpolate({
     inputRange: [0, SEARCH_BAR_HEIGHT],
-    outputRange: [SEARCH_BAR_HEIGHT, 0],
+    outputRange: [0, -18],
     extrapolate: 'clamp',
   });
 
@@ -218,7 +218,7 @@ export default function TicketsScreen() {
         showsVerticalScrollIndicator={false}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
+          { useNativeDriver: true }
         )}
         scrollEventThrottle={16}
       />
@@ -226,7 +226,7 @@ export default function TicketsScreen() {
 
       {/* Fixed header — frosted blur, edge to edge under the status bar */}
       <BlurHeader style={styles.headerWrapper}>
-        <Animated.View style={[styles.header, { paddingTop: largeTitle.padTop(0) }]}>
+        <Animated.View style={[styles.header, largeTitle.rowStyle]}>
           <Animated.Text style={[styles.headerTitle, largeTitle.titleStyle]}>Tickets</Animated.Text>
           <View style={styles.headerRight}>
             <Animated.View style={{ opacity: searchIconOpacity, marginRight: 12 }}>
@@ -239,7 +239,10 @@ export default function TicketsScreen() {
         </Animated.View>
 
         {/* Search Bar - collapses on scroll */}
-        <Animated.View style={[styles.searchContainer, { height: searchBarHeight, opacity: searchBarOpacity }]}>
+        <Animated.View
+          pointerEvents="box-none"
+          style={[styles.searchContainer, { height: SEARCH_BAR_HEIGHT, opacity: searchBarOpacity, transform: [{ translateY: searchBarShift }] }]}
+        >
           <View style={styles.searchBar}>
             <SearchIcon />
             <TextInput

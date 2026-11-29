@@ -86,7 +86,7 @@ export default function ProfileScreen({ onLogout }) {
       <Animated.ScrollView
         style={styles.content}
         showsVerticalScrollIndicator={false}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
         scrollEventThrottle={16}
         contentContainerStyle={[styles.scrollContent, { paddingTop: headerH, paddingBottom: barSpace + 40 }]}
       >
@@ -143,7 +143,7 @@ export default function ProfileScreen({ onLogout }) {
       {/* Header — floats over the content (edge to edge) */}
       <BlurHeader scrollY={scrollY}>
         <Animated.View
-          style={[styles.header, { paddingTop: largeTitle.padTop(STATUS_BAR_HEIGHT), paddingBottom: largeTitle.padBottom(32, 12) }]}
+          style={[styles.header, largeTitle.rowStyle]}
           onLayout={(e) => {
             if (headerMeasured.current) return;
             headerMeasured.current = true;
