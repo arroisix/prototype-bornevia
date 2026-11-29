@@ -50,3 +50,36 @@ export const ChevronRightIcon = (p) => <I {...p}>{(c) => <Path d="M9 5L16 12L9 1
 export const ChevronDownIcon = (p) => <I {...p}>{(c) => <Path d="M6 9L12 15L18 9" {...st(c)} />}</I>;
 export const PinIcon = (p) => <I {...p}>{(c) => <Path d="M14.5 3.5L20.5 9.5L17 11L13 15L12.5 19L5 11.5L9 11L13 7L14.5 3.5ZM8.5 15.5L3.5 20.5" {...st(c)} />}</I>;
 export const StarIcon = (p) => <I {...p}>{(c) => <Path d="M12 3.5L14.6 8.9L20.5 9.6L16.2 13.7L17.3 19.5L12 16.7L6.7 19.5L7.8 13.7L3.5 9.6L9.4 8.9L12 3.5Z" {...st(c)} />}</I>;
+export const ShieldIcon = (p) => <I {...p}>{(c) => <Path d="M12 3L19 6V11.5C19 15.6 16 19.2 12 20.5C8 19.2 5 15.6 5 11.5V6L12 3Z" {...st(c)} />}</I>;
+export const KeyIcon = (p) => (
+  <I {...p}>{(c) => (<><Circle cx={8} cy={14} r={4} {...st(c)} /><Path d="M11 11L20 2M17 5L19.5 7.5M14.5 7.5L16.5 9.5" {...st(c)} /></>)}</I>
+);
+export const PhoneIcon = (p) => <I {...p}>{(c) => <Path d="M5 4H9L11 9L8.5 10.5A11 11 0 0 0 13.5 15.5L15 13L20 15V19A2 2 0 0 1 18 21A16 16 0 0 1 3 6A2 2 0 0 1 5 4Z" {...st(c)} />}</I>;
+export const MailIcon = (p) => (
+  <I {...p}>{(c) => (<><Rect x={3} y={5} width={18} height={14} rx={3} {...st(c)} /><Path d="M4 7L12 13L20 7" {...st(c)} /></>)}</I>
+);
+export const DeviceIcon = (p) => (
+  <I {...p}>{(c) => (<><Rect x={6} y={2.5} width={12} height={19} rx={3} {...st(c)} /><Path d="M11 18.5H13" {...st(c)} /></>)}</I>
+);
+export const HelpCircleIcon = (p) => (
+  <I {...p}>{(c) => (<><Circle cx={12} cy={12} r={9} {...st(c)} /><Path d="M9.5 9.5A2.5 2.5 0 1 1 13 11.8C12.3 12.2 12 12.7 12 13.5M12 16.8V17" {...st(c)} /></>)}</I>
+);
+export const BugIcon = (p) => (
+  <I {...p}>{(c) => (<><Rect x={7} y={7} width={10} height={13} rx={5} {...st(c)} /><Path d="M9 7A3 3 0 0 1 15 7M3 13H7M17 13H21M4 8L7 9.5M20 8L17 9.5M4 19L7 17M20 19L17 17M12 11V20" {...st(c)} /></>)}</I>
+);
+export const ChatIcon = (p) => <I {...p}>{(c) => <Path d="M4 5H20V16H9L5 20V16H4V5Z" {...st(c)} />}</I>;
+export const MotionIcon = (p) => <I {...p}>{(c) => <Path d="M3 12H7L9 6L13 18L15 12H21" {...st(c)} />}</I>;
+export const DropIcon = (p) => <I {...p}>{(c) => <Path d="M12 3C12 3 6 10 6 14A6 6 0 0 0 18 14C18 10 12 3 12 3Z" {...st(c)} />}</I>;
+export const InfoIcon = (p) => (
+  <I {...p}>{(c) => (<><Circle cx={12} cy={12} r={9} {...st(c)} /><Path d="M12 11V16.5M12 7.8V8" {...st(c)} /></>)}</I>
+);
+export const UserIcon = (p) => (
+  <I {...p}>{(c) => (<><Circle cx={12} cy={8} r={4} {...st(c)} /><Path d="M4 20C4 16.7 7.6 14 12 14C16.4 14 20 16.7 20 20" {...st(c)} /></>)}</I>
+);
+export const FingerprintIcon = (p) => <I {...p}>{(c) => <Path d="M6 10A6 6 0 0 1 18 10V13M9 20C8.4 18 8 16 8 13.5V10.5A4 4 0 0 1 16 10.5V14M12 10.5V14C12 16.5 12.7 18.6 13.8 20.5M16 17.5C15.7 18.6 15.3 19.6 14.8 20.5M6 13.5C6 15 6.3 16.4 6.7 17.6" {...st(c)} />}</I>;
+export const MoonIcon = (p) => <I {...p}>{(c) => <Path d="M20 14.5A8 8 0 1 1 9.5 4A6.5 6.5 0 0 0 20 14.5Z" {...st(c)} />}</I>;
+export const VolumeIcon = (p) => <I {...p}>{(c) => <Path d="M4 9.5H8L13 5V19L8 14.5H4V9.5ZM16.5 9A4 4 0 0 1 16.5 15M19 6.5A8 8 0 0 1 19 17.5" {...st(c)} />}</I>;
+export const LayersIcon = (p) => <I {...p}>{(c) => <Path d="M12 3L21 8L12 13L3 8L12 3ZM3 12.5L12 17.5L21 12.5M3 16.5L12 21.5L21 16.5" {...st(c)} />}</I>;
+export const SearchIcon = (p) => (
+  <I {...p}>{(c) => (<><Circle cx={11} cy={11} r={6.5} {...st(c)} /><Path d="M16 16L20 20" {...st(c)} /></>)}</I>
+);

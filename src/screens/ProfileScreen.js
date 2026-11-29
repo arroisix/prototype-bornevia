@@ -14,6 +14,10 @@ import BlurHeader from '../components/BlurHeader';
 import useLargeTitle from '../components/useLargeTitle';
 import { ProgressiveBlurContainer } from '../components/ProgressiveBlur';
 import { TAB_BAR_HEIGHT } from '../components/NavigationBar';
+import { useTicketDetail } from '../components/TicketDetailContext';
+import ConfirmDialog from '../components/ConfirmDialog';
+import { STATUS_OPTIONS } from '../data/profile';
+import { initialsOf } from '../data/teams';
 
 const STATUS_BAR_HEIGHT = Platform.OS === 'android' ? 40 : 44;
 
@@ -65,7 +69,7 @@ const MenuItem = ({ icon: Icon, title, value, onPress, showBorder = true }) => (
       <Text style={styles.menuTitle}>{title}</Text>
     </View>
     <View style={styles.menuRight}>
-      {value && <Text style={[styles.menuValue, value === 'ON' && styles.menuValueOn]}>{value}</Text>}
+      {value && <Text style={[styles.menuValue, (value === 'ON' || value === '2FA ON') && styles.menuValueOn]}>{value}</Text>}
       <ChevronRightIcon />
     </View>
   </TouchableOpacity>
@@ -78,6 +82,10 @@ export default function ProfileScreen({ onLogout }) {
   const scrollY = useRef(new Animated.Value(0)).current;
   const largeTitle = useLargeTitle(scrollY);
   const headerMeasured = useRef(false);
+  const { prefs, updatePrefs, openPage, showToast } = useTicketDetail();
+  const profile = prefs.profile;
+  const status = STATUS_OPTIONS.find((o) => o.key === profile.status) || STATUS_OPTIONS[0];
+  const [confirmLogout, setConfirmLogout] = useState(false);
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
@@ -90,18 +98,41 @@ export default function ProfileScreen({ onLogout }) {
         scrollEventThrottle={16}
         contentContainerStyle={[styles.scrollContent, { paddingTop: headerH, paddingBottom: barSpace + 40 }]}
       >
-        {/* Profile Info Row */}
-        <View style={styles.profileRow}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>JS</Text>
+        {/* Profile card → Edit profile */}
+        <TouchableOpacity style={styles.profileRow} activeOpacity={0.7} onPress={() => openPage('editProfile')} accessibilityLabel="Edit profile">
+          <View style={[styles.avatar, { backgroundColor: profile.color }]}>
+            <Text style={styles.avatarText}>{initialsOf(profile.name)}</Text>
+            <View style={[styles.avatarStatus, { backgroundColor: status.color }]} />
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>James Susanto</Text>
-            <Text style={styles.profileEmail}>james@email.com</Text>
+            <Text style={styles.profileName} numberOfLines={1}>{profile.name}</Text>
+            <Text style={styles.profileEmail} numberOfLines={1}>{profile.title} · {profile.email}</Text>
           </View>
-          <TouchableOpacity style={styles.editButton} activeOpacity={0.7}>
+          <View style={styles.editButton}>
             <EditIcon />
-          </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+
+        {/* Quick availability switch */}
+        <View style={styles.statusRow}>
+          {STATUS_OPTIONS.map((o) => {
+            const active = o.key === profile.status;
+            return (
+              <TouchableOpacity
+                key={o.key}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (active) return;
+                  updatePrefs('profile', { status: o.key });
+                  showToast({ text: `Status set to ${o.label}`, tone: 'info' });
+                }}
+                style={[styles.statusChip, active && { borderColor: o.color, backgroundColor: o.color + '14' }]}
+              >
+                <View style={[styles.statusChipDot, { backgroundColor: o.color }]} />
+                <Text style={[styles.statusChipText, active && { color: '#292929', fontWeight: '700' }]}>{o.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Menu Section */}
@@ -109,22 +140,27 @@ export default function ProfileScreen({ onLogout }) {
           <MenuItem
             icon={BellIcon}
             title="Notification"
-            value="ON"
+            value={prefs.notifications.push ? (prefs.notifications.quietHours ? 'QUIET' : 'ON') : 'OFF'}
+            onPress={() => openPage('notifications')}
             showBorder={true}
           />
           <MenuItem
             icon={SecurityIcon}
-            title="Privacy"
+            title="Privacy & security"
+            value={prefs.security.twoFactor ? '2FA ON' : null}
+            onPress={() => openPage('privacy')}
             showBorder={true}
           />
           <MenuItem
             icon={SettingsIcon}
             title="Settings"
+            onPress={() => openPage('settings')}
             showBorder={true}
           />
           <MenuItem
             icon={HelpIcon}
             title="Help & Support"
+            onPress={() => openPage('help')}
             showBorder={false}
           />
         </View>
@@ -133,7 +169,7 @@ export default function ProfileScreen({ onLogout }) {
         <TouchableOpacity
           style={styles.logoutButton}
           activeOpacity={0.7}
-          onPress={onLogout}
+          onPress={() => setConfirmLogout(true)}
         >
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
@@ -153,6 +189,19 @@ export default function ProfileScreen({ onLogout }) {
           <Animated.Text style={[styles.headerTitle, largeTitle.titleStyle]}>Profile</Animated.Text>
         </Animated.View>
       </BlurHeader>
+
+      <ConfirmDialog
+        visible={confirmLogout}
+        title="Log out?"
+        body={`You'll need to sign in again as ${profile.email}.`}
+        confirmLabel="Log out"
+        destructive
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => {
+          setConfirmLogout(false);
+          onLogout && onLogout();
+        }}
+      />
     </View>
   );
 }
@@ -184,7 +233,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     gap: 16,
-    marginBottom: 40,
+    marginBottom: 18,
   },
   avatar: {
     width: 48,
@@ -199,6 +248,30 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  avatarStatus: {
+    position: 'absolute',
+    right: -1,
+    bottom: -1,
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+  },
+  statusRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginBottom: 20 },
+  statusChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#EBEBEB',
+  },
+  statusChipDot: { width: 8, height: 8, borderRadius: 4 },
+  statusChipText: { fontSize: 12, fontWeight: '600', color: 'rgba(41,41,41,0.6)' },
   profileInfo: {
     flex: 1,
     gap: 4,

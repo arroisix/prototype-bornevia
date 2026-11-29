@@ -1,6 +1,7 @@
 import React from 'react';
 import * as RN from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { TicketDetailContext } from './TicketDetailContext';
 
 const { Platform, StyleSheet, UIManager, View } = RN;
 
@@ -40,6 +41,9 @@ export function ProgressiveBlurContainer({
   style,
   children,
 }) {
+  // Settings → "Blur effects" switches every blur in the app off (also a performance option).
+  const globalBlur = React.useContext(TicketDetailContext)?.prefs?.app?.blur !== false;
+  enabled = enabled && globalBlur;
   if (NativeProgressiveBlur) {
     return (
       <NativeProgressiveBlur

@@ -10,6 +10,8 @@ import TicketDetailScreen from './TicketDetailScreen';
 import NewTicketScreen from './NewTicketScreen';
 import TeamDetailScreen from './TeamDetailScreen';
 import ReportDetailScreen from './ReportDetailScreen';
+import SettingsPage from './settings/SettingsPage';
+import { initialPrefs } from '../data/profile';
 import { initialTickets } from '../data/tickets';
 import { initialTeams } from '../data/teams';
 import { BRAND } from '../theme/brand';
@@ -155,6 +157,9 @@ function SwipeTabs({ onLogout }) {
 }
 
 /** A screen pushed over the tabs from the right (ticket / team / report detail). */
+// Reduce motion (Settings): pushed screens cross-fade quickly instead of sliding.
+const motion = { reduce: false };
+
 function usePushOverlay() {
   const [item, setItem] = useState(null);
   const progress = useRef(new Animated.Value(0)).current;
@@ -167,7 +172,7 @@ function usePushOverlay() {
       setItem(next);
       // Start after the screen has mounted so its mount work doesn't eat the first frames.
       requestAnimationFrame(() =>
-        Animated.timing(progress, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(),
+        Animated.timing(progress, { toValue: 1, duration: motion.reduce ? 160 : 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(),
       );
     },
     [progress],
@@ -176,7 +181,7 @@ function usePushOverlay() {
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(progress, { toValue: 0, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+    Animated.timing(progress, { toValue: 0, duration: motion.reduce ? 140 : 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
       setItem(null);
       closing.current = false;
     });
@@ -200,8 +205,8 @@ const PushLayer = ({ overlay, children }) => {
           styles.detail,
           {
             // Short fade only: alpha on a full-screen layer is expensive, so it reaches 1 early.
-            opacity: progress.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }),
-            transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [SCREEN_WIDTH * 0.25, 0] }) }],
+            opacity: motion.reduce ? progress : progress.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }),
+            transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [motion.reduce ? 0 : SCREEN_WIDTH * 0.25, 0] }) }],
           },
         ]}
       >
@@ -221,6 +226,15 @@ export default function MainApp({ onLogout }) {
   const [hostSheet, setHostSheet] = useState(null);
   const presentSheet = useCallback((el) => setHostSheet(el), []);
   const newProgress = useRef(new Animated.Value(0)).current;
+
+  const [prefs, setPrefs] = useState(initialPrefs);
+  motion.reduce = prefs.app.reduceMotion;
+  // updatePrefs('notifications', { push: false })
+  const updatePrefs = useCallback(
+    (group, patch) => setPrefs((p) => ({ ...p, [group]: { ...p[group], ...patch } })),
+    [],
+  );
+  const pageOverlay = usePushOverlay();
 
   const ticketOverlay = usePushOverlay();
   const teamOverlay = usePushOverlay();
@@ -268,6 +282,10 @@ export default function MainApp({ onLogout }) {
       openNewTicket,
       openTeam: teamOverlay.open,
       openReport: reportOverlay.open,
+      openPage: pageOverlay.open,
+      prefs,
+      updatePrefs,
+      logout: onLogout,
       showToast,
       presentSheet,
       tickets,
@@ -276,11 +294,14 @@ export default function MainApp({ onLogout }) {
       setTeams,
       highlightId,
     }),
-    [openTicket, openNewTicket, teamOverlay.open, reportOverlay.open, showToast, presentSheet, tickets, teams, highlightId],
+    [openTicket, openNewTicket, teamOverlay.open, reportOverlay.open, pageOverlay.open, prefs, updatePrefs, onLogout, showToast, presentSheet, tickets, teams, highlightId],
   );
 
   // Underlying tabs recede slightly while any pushed screen is open.
-  const pushed = Animated.add(Animated.add(ticketOverlay.progress, teamOverlay.progress), reportOverlay.progress);
+  const pushed = Animated.add(
+    Animated.add(Animated.add(ticketOverlay.progress, teamOverlay.progress), reportOverlay.progress),
+    pageOverlay.progress,
+  );
   const baseScale = pushed.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96], extrapolate: 'clamp' });
   const baseTranslateX = pushed.interpolate({ inputRange: [0, 1], outputRange: [0, -SCREEN_WIDTH * 0.08], extrapolate: 'clamp' });
   const newTranslateY = newProgress.interpolate({ inputRange: [0, 1], outputRange: [SCREEN_HEIGHT, 0] });
@@ -292,11 +313,17 @@ export default function MainApp({ onLogout }) {
         {/* While a pushed screen covers the tabs they are static: cache them as a GPU texture so
             the push/back (and predictive back) animations only move a bitmap. */}
         <Animated.View
-          renderToHardwareTextureAndroid={!!(ticketOverlay.item || teamOverlay.item || reportOverlay.item || newTicketOpen)}
+          renderToHardwareTextureAndroid={!!(ticketOverlay.item || teamOverlay.item || reportOverlay.item || pageOverlay.item || newTicketOpen)}
           style={[styles.flex, { transform: [{ translateX: baseTranslateX }, { scale: baseScale }] }]}
         >
           <SwipeTabs onLogout={onLogout} />
         </Animated.View>
+
+        <PushLayer overlay={pageOverlay}>
+          {pageOverlay.item && (
+            <SettingsPage key={pageOverlay.item.key || pageOverlay.item} page={pageOverlay.item.key || pageOverlay.item} progress={pageOverlay.progress} onClose={pageOverlay.close} />
+          )}
+        </PushLayer>
 
         <PushLayer overlay={teamOverlay}>
           {teamOverlay.item && (

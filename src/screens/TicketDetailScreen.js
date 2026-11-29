@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -23,6 +23,7 @@ import MediaPickerSheet from '../components/chat/MediaPickerSheet';
 import TemplatesSheet from '../components/chat/TemplatesSheet';
 import useKeyboardInset from '../components/chat/useKeyboardInset';
 import { usePredictiveBack } from '../components/predictiveBack';
+import { TicketDetailContext } from '../components/TicketDetailContext';
 import BlurHeader from '../components/BlurHeader';
 import { FadeInOnMount, ProgressiveBlurContainer, useDeferredReady, useSettledBlur } from '../components/ProgressiveBlur';
 
@@ -231,6 +232,7 @@ export default function TicketDetailScreen({ ticket, progress, onClose: onCloseP
   const bottomInset = Math.max(insets.bottom, 12);
   const theme = getChannelTheme(ticket.channel);
   const keyboardInset = useKeyboardInset();
+  const appPrefs = useContext(TicketDetailContext)?.prefs?.app;
 
   const scrollRef = useRef(null);
   const [messages, setMessages] = useState(() => buildConversation(ticket));
@@ -358,7 +360,9 @@ export default function TicketDetailScreen({ ticket, progress, onClose: onCloseP
   }, [onClose, panelOpen, togglePanel, sheet, menuOpen]);
 
   const sendReply = () => {
-    const text = reply.trim();
+    // Settings → Reply signature is appended to every text reply.
+    const sig = appPrefs?.signatureOn && appPrefs.signature?.trim();
+    const text = reply.trim() && sig ? `${reply.trim()}\n\n${sig}` : reply.trim();
     const files = attachments.filter((a) => a.status === 'done');
     if (!text && !files.length) return;
     const id = `r${Date.now()}`;
