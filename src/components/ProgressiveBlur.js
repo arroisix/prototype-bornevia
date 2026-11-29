@@ -36,6 +36,7 @@ export function ProgressiveBlurContainer({
   topFlat = false,
   bottomFlat = false,
   flatRadius = FROSTED_RADIUS,
+  enabled = true,
   style,
   children,
 }) {
@@ -49,6 +50,7 @@ export function ProgressiveBlurContainer({
         topFlat={topFlat}
         bottomFlat={bottomFlat}
         flatRadius={flatRadius}
+        blurEnabled={enabled}
         collapsable={false}
       >
         {children}
@@ -66,6 +68,29 @@ export function ProgressiveBlurContainer({
     );
   }
   return <View style={[styles.fill, style]}>{children}</View>;
+}
+
+/**
+ * For screens that animate in/out: returns [blurOn, wrapClose]. The blur switches on once
+ * the entry transition has settled (while it runs, content changes every frame and the
+ * shader would re-run every frame), and `wrapClose(fn)` switches it off just before the
+ * exit transition.
+ */
+export function useSettledBlur(delay = 420) {
+  const [on, setOn] = React.useState(false);
+  React.useEffect(() => {
+    const t = setTimeout(() => setOn(true), delay);
+    return () => clearTimeout(t);
+  }, [delay]);
+  const wrapClose = React.useCallback(
+    (fn) =>
+      (...args) => {
+        setOn(false);
+        return fn && fn(...args);
+      },
+    [],
+  );
+  return [on, wrapClose];
 }
 
 const WebBands = ({ edge, size, radius, flat }) => {

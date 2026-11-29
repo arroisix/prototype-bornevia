@@ -24,7 +24,7 @@ import TemplatesSheet from '../components/chat/TemplatesSheet';
 import useKeyboardInset from '../components/chat/useKeyboardInset';
 import { usePredictiveBack } from '../components/predictiveBack';
 import BlurHeader from '../components/BlurHeader';
-import { ProgressiveBlurContainer } from '../components/ProgressiveBlur';
+import { ProgressiveBlurContainer, useSettledBlur } from '../components/ProgressiveBlur';
 
 const MAX_UPLOAD_MB = 10;
 const sizeInMB = (size) => (size.includes('MB') ? parseFloat(size) : parseFloat(size) / 1024);
@@ -220,7 +220,10 @@ const InfoRow = ({ label, value, last }) => (
 
 // ---------- Screen ----------
 
-export default function TicketDetailScreen({ ticket, progress, onClose }) {
+export default function TicketDetailScreen({ ticket, progress, onClose: onCloseProp }) {
+  // Blur only once the push animation has settled, and off again before closing.
+  const [blurOn, wrapClose] = useSettledBlur();
+  const onClose = useMemo(() => wrapClose(onCloseProp), [wrapClose, onCloseProp]);
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, 24);
   const bottomInset = Math.max(insets.bottom, 12);
@@ -232,6 +235,8 @@ export default function TicketDetailScreen({ ticket, progress, onClose }) {
   const [reply, setReply] = useState('');
   const [status, setStatus] = useState('Open');
   const [panelOpen, setPanelOpen] = useState(false);
+  // The info panel's content is only built the first time it is opened.
+  const [panelMounted, setPanelMounted] = useState(false);
   const panelAnim = useRef(new Animated.Value(0)).current;
 
   // Composer extras
@@ -327,6 +332,7 @@ export default function TicketDetailScreen({ ticket, progress, onClose }) {
   const togglePanel = useCallback(
     (open) => {
       Keyboard.dismiss();
+      if (open) setPanelMounted(true);
       setPanelOpen(open);
       Animated.spring(panelAnim, {
         toValue: open ? 1 : 0,
@@ -421,7 +427,7 @@ export default function TicketDetailScreen({ ticket, progress, onClose }) {
       <Animated.View style={[styles.flex, { transform: [{ translateX: chatTranslateX }] }]}>
         {/* Edge-to-edge window: lift the chat above the keyboard ourselves */}
         <View style={[styles.flex, { paddingBottom: sheet ? 0 : keyboardInset }]}>
-          <ProgressiveBlurContainer top={headerH} topFlat bottom={composerH + 12}>
+          <ProgressiveBlurContainer top={headerH} topFlat bottom={composerH + 12} enabled={blurOn}>
           <ScrollView
             ref={scrollRef}
             style={styles.flex}
@@ -441,7 +447,11 @@ export default function TicketDetailScreen({ ticket, progress, onClose }) {
               return m.isNew ? (
                 <PopIn key={m.id}>{bubble}</PopIn>
               ) : (
-                <FadeInUp key={m.id} progress={progress} index={2 + i}>{bubble}</FadeInUp>
+                i >= messages.length - 6 ? (
+                  <FadeInUp key={m.id} progress={progress} index={2 + i - Math.max(0, messages.length - 6)}>{bubble}</FadeInUp>
+                ) : (
+                  <View key={m.id}>{bubble}</View>
+                )
               );
             })}
 
@@ -544,6 +554,8 @@ export default function TicketDetailScreen({ ticket, progress, onClose }) {
         ]}
         {...panelPan.panHandlers}
       >
+        {panelMounted && (
+        <>
         {/* Grab handle hints that the panel can be swiped away */}
         <View pointerEvents="none" style={styles.panelGrip} />
         <View style={styles.panelHeader}>
@@ -602,6 +614,8 @@ export default function TicketDetailScreen({ ticket, progress, onClose }) {
             </>
           )}
         </View>
+        </>
+        )}
       </Animated.View>
 
       {/* Bottom sheets */}

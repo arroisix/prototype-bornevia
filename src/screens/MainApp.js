@@ -199,7 +199,8 @@ const PushLayer = ({ overlay, children }) => {
           StyleSheet.absoluteFill,
           styles.detail,
           {
-            opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+            // Short fade only: alpha on a full-screen layer is expensive, so it reaches 1 early.
+            opacity: progress.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 1] }),
             transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [SCREEN_WIDTH * 0.25, 0] }) }],
           },
         ]}

@@ -48,6 +48,11 @@ public class ProgressiveBlurViewManager extends ReactViewManager {
     ((ProgressiveBlurView) view).setBottomFlat(value);
   }
 
+  @ReactProp(name = "blurEnabled", defaultBoolean = true)
+  public void setBlurEnabled(ReactViewGroup view, boolean value) {
+    ((ProgressiveBlurView) view).setBlurEnabled(value);
+  }
+
   @ReactProp(name = "maxRadius", defaultFloat = 14f)
   public void setMaxRadius(ReactViewGroup view, float value) {
     ((ProgressiveBlurView) view).setMaxRadius(value);

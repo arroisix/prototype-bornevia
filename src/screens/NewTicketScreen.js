@@ -23,7 +23,7 @@ import { CloseIcon, CloseSmallIcon, CheckSmallIcon, ImageIcon, PlayIcon } from '
 import { BRAND, BRAND_SOFT } from '../theme/brand';
 import { usePredictiveBack } from '../components/predictiveBack';
 import BlurHeader from '../components/BlurHeader';
-import { ProgressiveBlurContainer } from '../components/ProgressiveBlur';
+import { ProgressiveBlurContainer, useSettledBlur } from '../components/ProgressiveBlur';
 
 const CHANNELS = ['Email', 'WhatsApp', 'Facebook', 'FB Messenger', 'Instagram', 'Twitter'];
 const PRIORITIES = [
@@ -221,7 +221,10 @@ const DiscardDialog = ({ onKeep, onDiscard }) => {
 
 // ---------- screen ----------
 
-export default function NewTicketScreen({ progress, tickets, nextNumber, onClose, onCreated }) {
+export default function NewTicketScreen({ progress, tickets, nextNumber, onClose: onCloseProp, onCreated }) {
+  // Blur only once the push animation has settled, and off again before closing.
+  const [blurOn, wrapClose] = useSettledBlur();
+  const onClose = React.useMemo(() => wrapClose(onCloseProp), [wrapClose, onCloseProp]);
   const insets = useSafeAreaInsets();
   const keyboardInset = useKeyboardInset();
   const scrollRef = useRef(null);
@@ -333,7 +336,7 @@ export default function NewTicketScreen({ progress, tickets, nextNumber, onClose
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-      <ProgressiveBlurContainer top={headerH + 12} bottom={footerH + keyboardInset + 12}>
+      <ProgressiveBlurContainer top={headerH + 12} bottom={footerH + keyboardInset + 12} enabled={blurOn}>
       <ScrollView
         ref={scrollRef}
         style={styles.flex}

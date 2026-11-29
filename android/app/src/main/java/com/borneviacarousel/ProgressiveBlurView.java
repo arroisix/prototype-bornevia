@@ -70,39 +70,65 @@ public class ProgressiveBlurView extends ReactViewGroup {
   private float flatRadiusDp = 16f;
   private boolean topFlat = false;
   private boolean bottomFlat = false;
+  private boolean blurEnabled = true;
   private boolean failed = false;
+
+  // Compiled once per view and reused; only uniforms change afterwards. (Re-compiling the
+  // AGSL on every prop/layout change was a major source of hitches when opening screens.)
+  private Object horizontalShader; // RuntimeShader (API 33+)
+  private Object verticalShader;
+  private boolean updatePosted = false;
+  // Several props usually change in the same frame (heights, radius, flat flags, size):
+  // coalesce them into one effect update.
+  private final Runnable applyRunnable = () -> {
+    updatePosted = false;
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !failed) applyEffect();
+  };
 
   public ProgressiveBlurView(Context context) {
     super(context);
   }
 
   public void setTopHeight(float dp) {
+    if (dp == topDp) return;
     topDp = dp;
     updateEffect();
   }
 
   public void setBottomHeight(float dp) {
+    if (dp == bottomDp) return;
     bottomDp = dp;
     updateEffect();
   }
 
   public void setMaxRadius(float dp) {
+    if (dp == radiusDp) return;
     radiusDp = dp;
     updateEffect();
   }
 
   public void setFlatRadius(float dp) {
+    if (dp == flatRadiusDp) return;
     flatRadiusDp = dp;
     updateEffect();
   }
 
   public void setTopFlat(boolean flat) {
+    if (flat == topFlat) return;
     topFlat = flat;
     updateEffect();
   }
 
   public void setBottomFlat(boolean flat) {
+    if (flat == bottomFlat) return;
     bottomFlat = flat;
+    updateEffect();
+  }
+
+  /** JS turns the blur off while the screen is animating in/out (content changes every frame). */
+  public void setBlurEnabled(boolean enabled) {
+    if (enabled == blurEnabled) return;
+    blurEnabled = enabled;
     updateEffect();
   }
 
@@ -113,8 +139,9 @@ public class ProgressiveBlurView extends ReactViewGroup {
   }
 
   private void updateEffect() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || failed) return;
-    applyEffect();
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || failed || updatePosted) return;
+    updatePosted = true;
+    post(applyRunnable);
   }
 
   @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
@@ -122,14 +149,22 @@ public class ProgressiveBlurView extends ReactViewGroup {
     int w = getWidth();
     int h = getHeight();
     if (w == 0 || h == 0) return;
-    if ((topDp <= 0 && bottomDp <= 0) || radiusDp <= 0) {
+    if (!blurEnabled || (topDp <= 0 && bottomDp <= 0) || radiusDp <= 0) {
       setRenderEffect(null);
       return;
     }
     try {
+      if (horizontalShader == null) {
+        horizontalShader = new RuntimeShader(SHADER);
+        verticalShader = new RuntimeShader(SHADER);
+      }
       float d = getResources().getDisplayMetrics().density;
-      RenderEffect horizontal = RenderEffect.createRuntimeShaderEffect(makeShader(w, h, d, 1f, 0f), "content");
-      RenderEffect vertical = RenderEffect.createRuntimeShaderEffect(makeShader(w, h, d, 0f, 1f), "content");
+      RuntimeShader hs = (RuntimeShader) horizontalShader;
+      RuntimeShader vs = (RuntimeShader) verticalShader;
+      setUniforms(hs, w, h, d, 1f, 0f);
+      setUniforms(vs, w, h, d, 0f, 1f);
+      RenderEffect horizontal = RenderEffect.createRuntimeShaderEffect(hs, "content");
+      RenderEffect vertical = RenderEffect.createRuntimeShaderEffect(vs, "content");
       setRenderEffect(RenderEffect.createChainEffect(vertical, horizontal));
     } catch (Throwable t) {
       // Never crash the app over a visual effect: fall back to no blur.
@@ -140,8 +175,7 @@ public class ProgressiveBlurView extends ReactViewGroup {
   }
 
   @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
-  private RuntimeShader makeShader(int w, int h, float density, float dx, float dy) {
-    RuntimeShader shader = new RuntimeShader(SHADER);
+  private void setUniforms(RuntimeShader shader, int w, int h, float density, float dx, float dy) {
     shader.setFloatUniform("width", w);
     shader.setFloatUniform("height", h);
     shader.setFloatUniform("topH", topDp * density);
@@ -151,6 +185,5 @@ public class ProgressiveBlurView extends ReactViewGroup {
     shader.setFloatUniform("topFlat", topFlat ? 1f : 0f);
     shader.setFloatUniform("bottomFlat", bottomFlat ? 1f : 0f);
     shader.setFloatUniform("dir", dx, dy);
-    return shader;
   }
 }

@@ -33,7 +33,7 @@ import {
 } from '../components/MenuIcons';
 import { TEAM_ACTIVITY, personById } from '../data/teams';
 import { BRAND } from '../theme/brand';
-import { ProgressiveBlurContainer } from '../components/ProgressiveBlur';
+import { ProgressiveBlurContainer, useSettledBlur } from '../components/ProgressiveBlur';
 
 const TABS = ['Members', 'Queue', 'Activity'];
 const CAPACITY = 10;
@@ -76,7 +76,10 @@ const LoadBar = ({ load, color }) => {
 
 const ACTIVITY_ICONS = { resolved: CheckAllIcon, reply: UsersIcon, assign: ClockIcon, member: UserPlusIcon, escalate: StarIcon };
 
-export default function TeamDetailScreen({ teamId, openAddMember, progress, onClose }) {
+export default function TeamDetailScreen({ teamId, openAddMember, progress, onClose: onCloseProp }) {
+  // Blur only once the push animation has settled, and off again before closing.
+  const [blurOn, wrapClose] = useSettledBlur();
+  const onClose = React.useMemo(() => wrapClose(onCloseProp), [wrapClose, onCloseProp]);
   const insets = useSafeAreaInsets();
   const { teams, setTeams, tickets, openTicket, showToast } = useTicketDetail();
   const team = teams.find((t) => t.id === teamId);
@@ -152,7 +155,7 @@ export default function TeamDetailScreen({ teamId, openAddMember, progress, onCl
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-      <ProgressiveBlurContainer top={headerH + 20} bottom={Math.max(insets.bottom, 12) + 80}>
+      <ProgressiveBlurContainer top={headerH + 20} bottom={Math.max(insets.bottom, 12) + 80} enabled={blurOn}>
       <Animated.ScrollView
         contentContainerStyle={{ paddingTop: headerH, paddingBottom: Math.max(insets.bottom, 12) + 96 }}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
