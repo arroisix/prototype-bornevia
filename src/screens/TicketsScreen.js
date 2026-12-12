@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo, useCallback, memo } from 'react';
 import {
   View,
   Text,
@@ -54,7 +54,7 @@ const EmailIcon = ({ size = 20 }) => (
   </Svg>
 );
 
-const ChannelIcon = ({ channel, size = 20 }) => {
+const ChannelIcon = memo(({ channel, size = 20 }) => {
   switch (channel) {
     case 'Twitter': return <TwitterIcon size={size} />;
     case 'Facebook': return <FacebookIcon size={size} />;
@@ -64,7 +64,7 @@ const ChannelIcon = ({ channel, size = 20 }) => {
     case 'Email': return <EmailIcon size={size} />;
     default: return <TwitterIcon size={size} />;
   }
-};
+});
 
 const SearchIcon = ({ size = 18 }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -132,7 +132,7 @@ const ticketsData = Array.from({ length: 25 }, (_, i) => ({
   time: `${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`,
 }));
 
-const TicketItem = ({ item }) => (
+const TicketItem = memo(({ item }) => (
   <View style={styles.ticketItem}>
     <View style={styles.channelIconContainer}>
       <ChannelIcon channel={item.channel} size={24} />
@@ -149,21 +149,38 @@ const TicketItem = ({ item }) => (
       </View>
     </View>
   </View>
-);
+));
+
+const keyExtractor = (item) => item.id;
+const renderTicket = ({ item }) => <TicketItem item={item} />;
 
 export default function TicketsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  const filteredTickets = ticketsData.filter(ticket =>
-    ticket.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    ticket.message.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredTickets = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    if (!q) return ticketsData;
+    return ticketsData.filter(ticket =>
+      ticket.username.toLowerCase().includes(q) ||
+      ticket.message.toLowerCase().includes(q)
+    );
+  }, [searchQuery]);
+
+  // Native-driven scroll handler: the header animations below only use
+  // transform/opacity so they run on the UI thread without touching layout.
+  const onScroll = useMemo(
+    () => Animated.event(
+      [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+      { useNativeDriver: true }
+    ),
+    [scrollY]
   );
 
-  // Search bar collapses (height shrinks) when scrolling
-  const searchBarHeight = scrollY.interpolate({
+  // Search bar slides up behind the title row when scrolling
+  const searchBarTranslateY = scrollY.interpolate({
     inputRange: [0, SEARCH_BAR_HEIGHT],
-    outputRange: [SEARCH_BAR_HEIGHT, 0],
+    outputRange: [0, -SEARCH_BAR_HEIGHT],
     extrapolate: 'clamp',
   });
 
@@ -198,16 +215,34 @@ export default function TicketsScreen() {
       {/* Tickets List */}
       <Animated.FlatList
         data={filteredTickets}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <TicketItem item={item} />}
+        keyExtractor={keyExtractor}
+        renderItem={renderTicket}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
-        )}
+        onScroll={onScroll}
         scrollEventThrottle={16}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        updateCellsBatchingPeriod={50}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
       />
+
+      {/* Search Bar - slides up behind the title row on scroll */}
+      <Animated.View
+        style={[styles.searchContainer, { transform: [{ translateY: searchBarTranslateY }] }]}
+      >
+        <Animated.View style={[styles.searchBar, { opacity: searchBarOpacity }]}>
+          <SearchIcon />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search ticket..."
+            placeholderTextColor="rgba(46, 46, 46, 0.5)"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+        </Animated.View>
+      </Animated.View>
 
       {/* Fixed Header - solid white background */}
       <View style={styles.headerWrapper}>
@@ -224,20 +259,6 @@ export default function TicketsScreen() {
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* Search Bar - collapses on scroll */}
-        <Animated.View style={[styles.searchContainer, { height: searchBarHeight, opacity: searchBarOpacity }]}>
-          <View style={styles.searchBar}>
-            <SearchIcon />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search ticket..."
-              placeholderTextColor="rgba(46, 46, 46, 0.5)"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-          </View>
-        </Animated.View>
       </View>
 
       {/* New Ticket Button */}
@@ -289,9 +310,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   searchContainer: {
+    position: 'absolute',
+    top: STATUS_BAR_HEIGHT + HEADER_BASE_HEIGHT,
+    left: 0,
+    right: 0,
+    height: SEARCH_BAR_HEIGHT,
+    zIndex: 9,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     justifyContent: 'center',
-    overflow: 'hidden',
   },
   searchBar: {
     flexDirection: 'row',

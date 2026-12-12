@@ -24,11 +24,12 @@ export default function App() {
   const mainAppScale = useRef(new Animated.Value(0.95)).current;
   const mainAppOpacity = useRef(new Animated.Value(0)).current;
 
-  const handleLogin = () => {
-    console.log('Login pressed');
-    setIsTransitioning(true);
-    setShowMainApp(true);
+  // Set when the user taps login; the animation starts only once MainApp has
+  // mounted and laid out, so the heavy first render (navigator + ticket list)
+  // doesn't compete with the transition for frames.
+  const pendingTransition = useRef(false);
 
+  const startLoginTransition = () => {
     // Premium transition: carousel scales down + fades, main app slides up with spring
     Animated.parallel([
       // Carousel exit animation
@@ -61,6 +62,22 @@ export default function App() {
       setIsLoggedIn(true);
       setIsTransitioning(false);
     });
+  };
+
+  const handleMainAppLayout = () => {
+    if (!pendingTransition.current) return;
+    pendingTransition.current = false;
+    // Wait one more frame so the freshly mounted views are drawn before animating
+    requestAnimationFrame(startLoginTransition);
+  };
+
+  const handleLogin = () => {
+    if (isTransitioning || showMainApp) return;
+    pendingTransition.current = true;
+    setIsTransitioning(true);
+    setShowMainApp(true);
+    // Safety net in case onLayout never reports (no-op if it already did)
+    setTimeout(handleMainAppLayout, 500);
   };
 
   const handleSignUp = () => {
@@ -98,15 +115,6 @@ export default function App() {
     }, 100);
   };
 
-  // After transition complete, show only MainApp
-  if (isLoggedIn && !isTransitioning) {
-    return (
-      <SafeAreaProvider>
-        <MainApp onLogout={handleLogout} />
-      </SafeAreaProvider>
-    );
-  }
-
   const isRedBackground = currentSlide === 1;
 
   // Carousel exit animations
@@ -129,12 +137,14 @@ export default function App() {
     <SafeAreaProvider>
       <View style={styles.container}>
         <StatusBar
-          barStyle={isRedBackground && splashFinished && !isTransitioning ? 'light-content' : 'dark-content'}
+          barStyle={isRedBackground && splashFinished && !isTransitioning && !isLoggedIn ? 'light-content' : 'dark-content'}
           backgroundColor="transparent"
           translucent={true}
         />
 
-        {/* Carousel with exit animation */}
+        {/* Carousel with exit animation - removed once logged in.
+            MainApp below stays in the same tree position, so it is never remounted. */}
+        {!isLoggedIn && (
         <Animated.View
           style={[
             styles.screenContainer,
@@ -154,6 +164,7 @@ export default function App() {
             isEntering={!carouselReady}
           />
         </Animated.View>
+        )}
 
         {/* MainApp with entrance animation - rendered on top during transition */}
         {showMainApp && (
@@ -168,6 +179,7 @@ export default function App() {
                 ],
               },
             ]}
+            onLayout={handleMainAppLayout}
           >
             <MainApp onLogout={handleLogout} />
           </Animated.View>
