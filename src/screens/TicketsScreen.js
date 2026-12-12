@@ -11,6 +11,7 @@ import {
   Animated,
 } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
+import TicketDetailScreen from './TicketDetailScreen';
 
 const STATUS_BAR_HEIGHT = Platform.OS === 'android' ? 40 : 44;
 const HEADER_BASE_HEIGHT = 68; // Title area height
@@ -132,8 +133,8 @@ const ticketsData = Array.from({ length: 25 }, (_, i) => ({
   time: `${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}:${String(Math.floor(Math.random() * 60)).padStart(2, '0')}`,
 }));
 
-const TicketItem = memo(({ item }) => (
-  <View style={styles.ticketItem}>
+const TicketItem = memo(({ item, onPress }) => (
+  <TouchableOpacity style={styles.ticketItem} activeOpacity={0.6} onPress={() => onPress(item)}>
     <View style={styles.channelIconContainer}>
       <ChannelIcon channel={item.channel} size={24} />
     </View>
@@ -148,14 +149,19 @@ const TicketItem = memo(({ item }) => (
         </View>
       </View>
     </View>
-  </View>
+  </TouchableOpacity>
 ));
 
 const keyExtractor = (item) => item.id;
-const renderTicket = ({ item }) => <TicketItem item={item} />;
 
 export default function TicketsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
+  const [openTicket, setOpenTicket] = useState(null);
+
+  const renderTicket = useCallback(
+    ({ item }) => <TicketItem item={item} onPress={setOpenTicket} />,
+    []
+  );
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const filteredTickets = useMemo(() => {
@@ -273,6 +279,14 @@ export default function TicketsScreen() {
           <Text style={styles.newTicketText}>New Ticket</Text>
         </TouchableOpacity>
       </Animated.View>
+
+      {/* Ticket detail + reply (with AI Draft sheet) */}
+      <TicketDetailScreen
+        ticket={openTicket}
+        visible={!!openTicket}
+        onClose={() => setOpenTicket(null)}
+        ChannelIcon={ChannelIcon}
+      />
     </View>
   );
 }
